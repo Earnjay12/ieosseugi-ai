@@ -125,12 +125,16 @@ function frameSvg() {
   return out;
 }
 
-// opts: { kind, map, rings: Map(word -> colour), picked: [words], arrow: {from, to}, links: [{x,y,colour}], plain: bool }
+// opts: { kind, map, rings: Map(word -> colour), picked: [words], arrow: {from, to}, links: [{x,y,colour}], plain: bool, roads: bool }
+// roads draws every word's arrow, thin and all alike, so the ways through the map can be seen.
 function mapSvg(opts) {
   const { kind, map } = opts;
   const points = map.words.filter((e) => e.x !== undefined);
   const names = placeNames(points, kind);
   let marks = '';
+  if (opts.roads)
+    for (const p of points)
+      if (p.ax !== undefined) marks += `<line x1="${px(p.x)}" y1="${py(p.y)}" x2="${px(p.ax)}" y2="${py(p.ay)}" class="road" marker-end="url(#head-road)"/>`;
   if (opts.arrow) {
     const { from, to } = opts.arrow;
     for (const l of opts.links || []) marks += `<line x1="${px(to.x)}" y1="${py(to.y)}" x2="${px(l.x)}" y2="${py(l.y)}" class="link-line" stroke="${l.colour}"/>`;
@@ -151,7 +155,7 @@ function mapSvg(opts) {
     })
     .join('');
   return `<svg id="${opts.id || 'map'}" class="map" viewBox="0 0 ${PLOT.box} ${PLOT.box}" role="img" aria-label="말 지도">
-    <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="head"/></marker></defs>
+    <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="head"/></marker><marker id="head-road" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="head-road"/></marker></defs>
     ${frameSvg()}${marks}${dots}
   </svg>`;
 }
@@ -249,7 +253,7 @@ function whyHtml(kind, word) {
   if (!after || !after[word]) return '';
   const list = after[word].map(([w, n]) => `${esc(label(w, kind))} ${n}번`).join(', ');
   const head = word === START ? '배운 글에서 맨 처음에 온 말' : `배운 글에서 <strong>${esc(label(word, kind))}</strong> 다음에 온 말`;
-  return `<p class="why">${head}: ${list}<br>화살표는 이 말들이 있는 쪽을 가리키게 되었습니다.</p>`;
+  return `<p class="why">${head}: ${list}</p>`;
 }
 
 // How the last sentence was made, one word at a time. Shown only once the map is open.
@@ -297,7 +301,7 @@ function drawTrace(kind) {
     <div class="mapwrap">
       <div class="mapbox">${picture}</div>
       <div class="mapside">
-        <p class="say"><strong>${esc(label(st.from, kind))}</strong>의 화살표가 가리키는 곳은 (가로 ${st.at.x}, 세로 ${st.at.y})입니다. 그곳에서 가까운 낱말 다섯 개 가운데 하나가 뽑힙니다. 가까울수록 돌림판의 칸이 큽니다.</p>
+        <p class="say"><strong>${esc(label(st.from, kind))}</strong>의 화살표가 가리키는 곳은 (가로 ${st.at.x}, 세로 ${st.at.y})입니다. 그곳에서 가까운 낱말 다섯 개 가운데 하나가 뽑힙니다.</p>
         <ol class="bars">${bars}</ol>
         ${why}
       </div>
@@ -368,14 +372,7 @@ function drawOpenBox(kind) {
     side = `<p class="say">점을 누르면 그 낱말의 자리가 나옵니다. 두 점을 차례로 누르면 그 사이의 거리가 나옵니다.</p>
       ${at.length ? `<ul class="facts">${at.map(place).join('')}</ul>` : ''}
       ${at.length === 2 ? `<p class="fact-big">두 낱말 사이의 거리 <strong>${distance(at[0].x, at[0].y, at[1].x, at[1].y).toFixed(1)}</strong></p><p class="say">${gap}</p>` : ''}
-      <div class="why about">
-        <strong>거리란?</strong>
-        <ul>
-          <li>두 낱말의 점을 곧게 이은 선의 길이입니다. 지도의 눈금으로 잽니다. 인쇄한 지도에서는 자로 잴 수 있습니다.</li>
-          <li>배운 글에서 같은 말 뒤에 자주 온 낱말끼리는 가까이 놓여 있습니다.</li>
-          <li>AI는 화살표가 가리키는 곳에서 거리가 가까운 낱말을 더 잘 뽑습니다. 거리가 멀면 거의 뽑히지 않습니다.</li>
-        </ul>
-      </div>`;
+      <p class="why"><strong>거리란?</strong> 두 낱말의 점을 곧게 이은 선의 길이입니다. 지도의 눈금으로 잽니다. 인쇄한 지도에서는 자로 잴 수 있습니다.</p>`;
   }
 
   if (S.mode === 'follow') {
@@ -400,7 +397,7 @@ function drawOpenBox(kind) {
         side += `<p class="say"><strong>${esc(label(walk.now, kind))}</strong>의 화살표가 가리키는 곳은 (가로 ${to.x}, 세로 ${to.y})입니다. 그곳에서 가까운 낱말 다섯 개입니다.</p>`;
         side += whyHtml(kind, walk.now);
         side += `<div class="spin">${wheelSvg(list, walk.angle || 0)}<ol class="cands">${rows}</ol></div>`;
-        side += `<div class="go"><button type="button" class="main" id="spin-btn" ${walk.spin ? 'disabled' : ''}>뽑기</button><span class="hint">가까울수록 돌림판의 칸이 큽니다.</span></div>`;
+        side += `<div class="go"><button type="button" class="main" id="spin-btn" ${walk.spin ? 'disabled' : ''}>뽑기</button></div>`;
       }
       side += '<div class="go"><button type="button" class="ghost dark" id="walk-reset">처음부터 다시</button></div>';
     } else {
@@ -436,7 +433,7 @@ function drawPrint() {
     <div class="sheet">
       <h2>말 지도 <small>${kind === 'talk' ? '대화' : '이야기'}</small></h2>
       ${mapSvg({ kind, map, plain: true, id: 'print-map' })}
-      <p class="sheet-say">낱말의 화살표가 가리키는 곳을 지도에 찍고, 그곳에서 가까운 낱말 다섯 개를 자로 재어 찾아보세요. 가까울수록 잘 뽑힙니다.</p>
+      <p class="sheet-say">낱말의 화살표가 가리키는 곳을 지도에 찍고, 그곳에서 가까운 낱말 다섯 개를 자로 재어 찾아보세요.</p>
       <table class="sheet-table"><thead><tr><th>낱말</th><th>낱말의 자리<br>(가로, 세로)</th><th>화살표가 가리키는 곳<br>(가로, 세로)</th></tr></thead><tbody>${rows}</tbody></table>
     </div>
   </div>`;
@@ -483,7 +480,8 @@ function drawChange() {
   let mapPart = '';
   if (S.learning || S.learned) {
     const map = S.learning ? { words: S.learning.shot, spread: 1 } : S.learned.map;
-    mapPart = `<h3>말 지도</h3><div class="mapbox solo">${mapSvg({ kind: 'change', map, plain: true, id: 'learn-map' })}</div>`;
+    const note = S.learning ? '' : '<p class="say">방금 배운 AI의 말 지도입니다. 가는 선은 낱말마다 화살표가 가리키는 곳입니다.</p>';
+    mapPart = `<h3>말 지도</h3>${note}<div class="mapbox solo">${mapSvg({ kind: 'change', map, plain: true, id: 'learn-map', roads: !S.learning })}</div>`;
   }
 
   let writePart = '';
@@ -544,7 +542,8 @@ function drawChange() {
 
 // ---------------------------------------------------------------- drawing: the page
 function draw() {
-  const tabs = S.stage >= 2 ? ['story', 'talk', ...(S.stage >= 4 ? ['change'] : [])] : [];
+  // Tabs only when there is more than one thing to do: the closed box has the story alone.
+  const tabs = S.talk ? ['story', 'talk', ...(S.stage >= 4 ? ['change'] : [])] : [];
   const nav = tabs.length
     ? `<nav class="tabs">${tabs.map((t) => `<button type="button" class="tab${S.tab === t ? ' on' : ''}" data-tab="${t}" aria-pressed="${S.tab === t}">${TAB[t]}</button>`).join('')}</nav>`
     : '';

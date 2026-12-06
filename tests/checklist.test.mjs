@@ -6,7 +6,7 @@ import { webcrypto as crypto } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { END, START, NEAR, makeRandom, splitSentence, find, distance, candidates, write, sharedRuns } from '../docs/model.js';
+import { END, START, NEAR, makeRandom, splitSentence, find, distance, candidates, write, allWritings, sharedRuns } from '../docs/model.js';
 import { BOXES } from '../docs/data.js';
 import { build, learnMap, SETTINGS } from '../tools/make-data.mjs';
 import { STORY, STORY_WHO, STORY_WHAT, STORY_NEW, TALK, WORRIES, TALK_NEW, WARM, WRITERS, OTHERS } from '../tools/texts.mjs';
@@ -28,16 +28,31 @@ function many(map, given, seed) {
 const share = (list, yes) => list.filter(yes).length / list.length;
 
 // ---------------------------------------------------------------- AI의 동작
+// Every sentence the AI can write after the given words, with how likely each is.
+// Counted in full, not sampled, so these checks do not depend on luck.
+const everyWriting = (given) => [...allWritings(story, given)].sort((a, b) => b[1] - a[1]);
+const weight = (list, yes) => list.filter(([s]) => yes(s)).reduce((t, [, p]) => t + p, 0);
+
 test('AI: 이어 쓴 문장의 90% 이상이 “누가 + 무엇을 + 어찌했다” 꼴을 갖춘다', () => {
   const whos = [...new Set(STORY.map((s) => s.split(' ')[0]))];
-  const all = whos.flatMap((w, i) => many(story, [w], 11 + i));
-  assert.ok(share(all, (r) => r.done && shaped(r.words)) >= 0.9);
-  for (const [i, w] of STORY_WHO.entries()) assert.ok(share(many(story, [w], 31 + i), (r) => r.done && shaped(r.words)) >= 0.9, w);
+  for (const w of whos) {
+    const ok = weight(everyWriting([w]), (s) => shaped(s.split(' ')));
+    assert.ok(ok >= 0.9, `${w} ${ok}`);
+  }
 });
 
-test('AI: “세종대왕은”만 넣으면 배운 글에 없는 문장이 15~35% 나온다', () => {
-  const fresh = share(many(story, ['세종대왕은'], 5), (r) => !learnedStory.has(r.words.join(' ')));
-  assert.ok(fresh >= 0.15 && fresh <= 0.35, String(fresh));
+test('AI: 다섯 인물 모두 “누가”만 넣으면 가장 자주 나오는 문장이 배운 문장이다', () => {
+  for (const w of STORY_WHO) {
+    const [top] = everyWriting([w])[0];
+    assert.ok(learnedStory.has(top), `${w}: ${top}`);
+  }
+});
+
+test('AI: 다섯 인물 모두 “누가”만 넣으면 배운 글에 없는 문장이 15~35% 나온다', () => {
+  for (const w of STORY_WHO) {
+    const fresh = weight(everyWriting([w]), (s) => !learnedStory.has(s));
+    assert.ok(fresh >= 0.15 && fresh <= 0.35, `${w} ${fresh}`);
+  }
 });
 
 test('AI: “세종대왕은” 다음에 ‘노트북을’이 뽑힐 가능성이 3% 이상이다', () => {
@@ -47,7 +62,7 @@ test('AI: “세종대왕은” 다음에 ‘노트북을’이 뽑힐 가능성
 });
 
 test('AI: “세종대왕은 노트북을”을 넣어도 끝까지 문장 꼴을 갖춰 이어 쓴다', () => {
-  assert.ok(share(many(story, ['세종대왕은', '노트북을'], 7), (r) => r.done && shaped(r.words)) >= 0.9);
+  assert.ok(weight(everyWriting(['세종대왕은', '노트북을']), (s) => shaped(s.split(' '))) >= 0.9);
 });
 
 test('AI: 지도에서 ‘노트북을’과 가장 가까운 낱말 세 개가 모두 “무엇을” 자리에 오는 낱말이다', () => {
@@ -258,9 +273,10 @@ test('상자: 단계 낱말로만 열리고, 앞 단계 상자에는 뒤 단계�
     assert.deepEqual(b[n].story.map, story);
   }
   assert.ok(!b[1].talk && !b[1].texts);
-  assert.ok(b[2].talk && !b[2].texts);
+  assert.ok(!b[2].talk && !b[2].texts);
+  assert.ok(b[3].talk);
   assert.ok(!b[3].texts);
-  assert.ok(!b[1].story.after && !b[2].story.after && !b[2].talk.after);
+  assert.ok(!b[1].story.after && !b[2].story.after);
   for (const n of [3, 4]) {
     assert.deepEqual(b[n].story.after['세종대왕은'], [['책을', 2], ['한글을', 1]]);
     assert.deepEqual(b[n].talk.after['때렸어.'], [['속상했겠다.', 1], ['많이', 1]]);

@@ -100,6 +100,8 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px 16px 48px; display: grid
 .map .head { fill: var(--ink); }
 .map .cross { stroke: var(--ink); stroke-width: 2.6; fill: none; stroke-linecap: round; }
 .map .link-line { stroke-width: 1.6; stroke-dasharray: 4 4; }
+.map .road { stroke: #8f9bb0; stroke-width: 1.3; }
+.map .head-road { fill: #8f9bb0; }
 #sheet .map .dot, #learn-map .dot { cursor: default; }
 
 .mapside { min-width: 0; }
@@ -150,7 +152,6 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px 16px 48px; display: grid
 .text.writer.on { border-color: var(--warm); background: #fdf6f4; }
 .beside li.writer { border-color: var(--warm); border-width: 2px; }
 
-.why.about ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; display: grid; gap: 4px; }
 .tag.writer { white-space: normal; }
 
 .foot { text-align: center; }

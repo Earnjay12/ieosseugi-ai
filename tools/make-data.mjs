@@ -18,7 +18,7 @@ const SITE = 'https://earnjay12.github.io/ieosseugi-ai/';
 // The numbers below were found with tools/tune.mjs and are fixed here so the
 // map is the same every time. tests/ checks that they pass the checklist.
 export const SETTINGS = {
-  story: { seed: 58, decay: 0.0005, steps: 2500 },
+  story: { seed: 89, decay: 0.0003, steps: 2500 },
   talk: { seed: 28, decay: 0.00005, steps: 2500 },
   writer: { seed: 3, decay: 0.00001, steps: 2500 },
 };
@@ -59,7 +59,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const openTalk = { ...talkPart, after: after.talk };
   const contents = {
     1: { stage: 1, story: storyPart },
-    2: { stage: 2, story: storyPart, talk: talkPart },
+    2: { stage: 2, story: storyPart },
     3: { stage: 3, story: openStory, talk: openTalk },
     4: {
       stage: 4,
@@ -81,10 +81,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   writeFileSync(path.join(root, 'docs', 'data.js'), `// Made by tools/make-data.mjs. Do not edit by hand.\nexport const BOXES = ${JSON.stringify(boxes, null, 1)};\n`);
 
-  // Stage 1 (the closed box without talk) still opens with its word but is not handed out.
+  // Stage 1 is the same closed box as stage 2; it still opens with its word but is not handed out.
   const stages = [
-    [2, '생성형 인공지능(닫힌 상자)', '이야기 이어 쓰기와 고민 말하기'],
-    [3, '생성형 인공지능(열린 상자)', '말 지도가 보임'],
+    [2, '생성형 인공지능(닫힌 상자)', '이야기 이어 쓰기'],
+    [3, '생성형 인공지능(열린 상자)', '말 지도가 보이고 고민 말하기가 더해짐'],
     [4, '생성형 인공지능으로 이어쓰기', '글 바꿔 보기'],
   ];
   const note = [

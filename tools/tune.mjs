@@ -56,7 +56,11 @@ function story(seed, decay) {
   const whats = [...new Set(lines.map((l) => l[1]))];
   let worstShape = 1;
   for (const w of whos) worstShape = Math.min(worstShape, rate([w]).ok);
-  const sejong = rate(['세종대왕은']);
+  // The five people a student can pick: mostly learned sentences, and the likeliest one is learned.
+  const five = ['세종대왕은', '이순신은', '장영실은', '나는', '친구는'].map((w) => {
+    const all = [...allWritings(map, [w])].sort((a, b) => b[1] - a[1]);
+    return { w, fresh: rate([w]).fresh, top: known.has(all[0][0]) };
+  });
   const laptop = candidates(map, '세종대왕은').find((c) => c.w === '노트북을');
   const odd = rate(['세종대왕은', '노트북을']).ok;
   const lp = find(map, '노트북을');
@@ -66,10 +70,10 @@ function story(seed, decay) {
     .sort((a, b) => a.d - b.d)
     .slice(0, 3);
   const pass =
-    worstShape >= 0.93 && sejong.fresh >= 0.18 && sejong.fresh <= 0.32 && laptop && laptop.share >= 0.04 && odd >= 0.93 && near3.every((n) => whats.includes(n.w)) && crowded(map) === 0 && closest(map) >= 5;
+    worstShape >= 0.92 && five.every((f) => f.top && f.fresh >= 0.17 && f.fresh <= 0.33) && laptop && laptop.share >= 0.04 && odd >= 0.92 && near3.every((n) => whats.includes(n.w)) && crowded(map) === 0 && closest(map) >= 5;
   return {
     pass,
-    line: `shape>=${worstShape.toFixed(2)} sejongNew=${sejong.fresh.toFixed(2)} laptop=${laptop ? laptop.share.toFixed(3) : 0} odd=${odd.toFixed(2)} near=${near3.map((n) => n.w).join(',')} closest=${closest(map).toFixed(1)}`,
+    line: `shape>=${worstShape.toFixed(2)} new=${five.map((f) => `${f.fresh.toFixed(2)}${f.top ? '' : '!'}`).join('/')} laptop=${laptop ? laptop.share.toFixed(3) : 0} odd=${odd.toFixed(2)} near=${near3.map((n) => n.w).join(',')} closest=${closest(map).toFixed(1)}`,
   };
 }
 
