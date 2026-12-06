@@ -84,7 +84,8 @@ test('AI: 고민 목록의 모든 말에 다정한 대답이 이어진다. “�
 });
 
 test('AI: 같은 씨앗값으로 다시 배우면 같은 지도가 나온다', () => {
-  assert.deepEqual(build(), { story, talk });
+  const again = build();
+  assert.deepEqual({ story: again.story, talk: again.talk }, { story, talk });
   assert.deepEqual(JSON.parse(readFileSync(path.join(root, 'tools', 'maps.json'), 'utf8')), { story, talk });
 });
 
@@ -254,6 +255,11 @@ test('상자: 단계 낱말로만 열리고, 앞 단계 상자에는 뒤 단계�
   assert.ok(!b[1].talk && !b[1].texts && !b[1].story.fresh);
   assert.ok(b[2].talk && !b[2].texts && !b[2].story.fresh);
   assert.ok(b[3].story.fresh && !b[3].texts);
+  assert.ok(!b[1].story.after && !b[2].story.after && !b[2].talk.after);
+  for (const n of [3, 4]) {
+    assert.deepEqual(b[n].story.after['세종대왕은'], [['책을', 2], ['한글을', 1]]);
+    assert.deepEqual(b[n].talk.after['때렸어.'], [['속상했겠다.', 1], ['많이', 1]]);
+  }
   assert.equal(b[4].texts.length, 21);
   for (const n of [1, 2, 3]) assert.ok(!JSON.stringify(b[n]).includes('새벽 바다'));
 });

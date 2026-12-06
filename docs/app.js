@@ -1,5 +1,5 @@
 import { BOXES } from './data.js';
-import { START, END, MAP_SIZE, makeLearner, toMap, snapshot, find, distance, arrowOf, candidates, pickOne, write, sharedRuns, splitSentence } from './model.js';
+import { START, END, MAP_SIZE, makeLearner, toMap, snapshot, find, distance, arrowOf, candidates, pickOne, write, sharedRuns, splitSentence, followers } from './model.js';
 
 // ---------------------------------------------------------------- helpers
 const $ = (sel) => document.querySelector(sel);
@@ -281,15 +281,14 @@ function drawTrace(kind) {
       </li>`;
     })
     .join('');
+  // Why the arrow points there: the words that followed this one in the learned text.
+  const after = kind === 'change' ? S.learned && followers(linesOf(S.learned.ids).map((l) => [...l.words, END])) : S[kind].after;
   let why = '';
-  if (kind === 'change' && S.learned) {
-    const after = new Map();
-    for (const l of linesOf(S.learned.ids)) {
-      const ws = [...l.words, END];
-      for (let j = 0; j + 1 < ws.length; j++) if (ws[j] === st.from) after.set(ws[j + 1], (after.get(ws[j + 1]) || 0) + 1);
-    }
-    const list = [...after].sort((a, b) => b[1] - a[1]).map(([w, n]) => `${esc(label(w, kind))} ${n}번`);
+  if (after && after[st.from]) {
+    const list = after[st.from].map(([w, n]) => `${esc(label(w, kind))} ${n}번`);
     why = `<p class="why">배운 글에서 <strong>${esc(label(st.from, kind))}</strong> 다음에 온 말: ${list.join(', ')}<br>화살표는 이 말들이 있는 쪽을 가리키게 되었습니다.</p>`;
+  } else if (after) {
+    why = `<p class="why">이 낱말(<strong>${esc(label(st.from, kind))}</strong>)은 배운 글에 없었습니다. 그래서 가까이 있는 낱말 세 개의 화살표를 빌려 씁니다.</p>`;
   }
   return `
   <section class="card" id="trace">

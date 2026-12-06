@@ -7,7 +7,7 @@ import { webcrypto as crypto } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeLearner, toMap, splitSentence, splitTalk } from '../docs/model.js';
+import { makeLearner, toMap, splitSentence, splitTalk, followers } from '../docs/model.js';
 import { STORY, STORY_WHO, STORY_WHAT, STORY_NEW, TALK, WORRIES, TALK_NEW, WRITER, OTHERS } from './texts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -30,16 +30,18 @@ export function learnMap(lines, { seed, decay, steps }) {
 }
 
 export function build() {
-  const story = learnMap(STORY.map(splitSentence), SETTINGS.story);
-  const talk = learnMap(
-    TALK.map(([worry, answer]) => splitTalk(worry, answer)),
-    SETTINGS.talk,
-  );
-  return { story, talk };
+  const storyLines = STORY.map(splitSentence);
+  const talkLines = TALK.map(([worry, answer]) => splitTalk(worry, answer));
+  return {
+    story: learnMap(storyLines, SETTINGS.story),
+    talk: learnMap(talkLines, SETTINGS.talk),
+    // Which words came after which in the learned texts. Only the open box (stage 3 on) gets these.
+    after: { story: followers(storyLines), talk: followers(talkLines) },
+  };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { story, talk } = build();
+  const { story, talk, after } = build();
   writeFileSync(path.join(here, 'maps.json'), JSON.stringify({ story, talk }, null, 1) + '\n');
 
   let keys;
@@ -53,14 +55,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 
   const storyPart = { map: story, who: STORY_WHO, what: STORY_WHAT };
   const talkPart = { map: talk, worries: WORRIES };
+  const openStory = { ...storyPart, fresh: STORY_NEW, after: after.story };
+  const openTalk = { ...talkPart, fresh: TALK_NEW, after: after.talk };
   const contents = {
     1: { stage: 1, story: storyPart },
     2: { stage: 2, story: storyPart, talk: talkPart },
-    3: { stage: 3, story: { ...storyPart, fresh: STORY_NEW }, talk: { ...talkPart, fresh: TALK_NEW } },
+    3: { stage: 3, story: openStory, talk: openTalk },
     4: {
       stage: 4,
-      story: { ...storyPart, fresh: STORY_NEW },
-      talk: { ...talkPart, fresh: TALK_NEW },
+      story: openStory,
+      talk: openTalk,
       texts: [WRITER, ...OTHERS],
       learn: SETTINGS.writer,
     },
