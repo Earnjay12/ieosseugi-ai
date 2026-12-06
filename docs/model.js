@@ -21,13 +21,16 @@ export function splitTalk(worry, answer) {
 
 // For every word, the words that came right after it in the lines and how often,
 // most often first: { 세종대왕은: [['책을', 2], ['한글을', 1]], ... }
+// START holds the words that opened a line.
 export function followers(lines) {
   const after = {};
-  for (const line of lines)
-    for (let i = 0; i + 1 < line.length; i++) {
-      const row = (after[line[i]] ||= {});
-      row[line[i + 1]] = (row[line[i + 1]] || 0) + 1;
+  for (const line of lines) {
+    const words = [START, ...line];
+    for (let i = 0; i + 1 < words.length; i++) {
+      const row = (after[words[i]] ||= {});
+      row[words[i + 1]] = (row[words[i + 1]] || 0) + 1;
     }
+  }
   return Object.fromEntries(Object.entries(after).map(([w, row]) => [w, Object.entries(row).sort((a, b) => b[1] - a[1])]));
 }
 

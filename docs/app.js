@@ -245,6 +245,18 @@ function drawWriting(kind) {
   </section>${drawTrace(kind)}`;
 }
 
+// Why a word's arrow points where it does: the words that followed it in the learned text.
+// Empty until the box carries that record (stage 3 on).
+function whyHtml(kind, word) {
+  const after = kind === 'change' ? S.learned && followers(linesOf(S.learned.ids).map((l) => [...l.words, END])) : S[kind].after;
+  if (!after) return '';
+  if (!after[word])
+    return `<p class="why">이 낱말(<strong>${esc(label(word, kind))}</strong>)은 배운 글에 없었습니다. 그래서 가까이 있는 낱말 세 개의 화살표를 빌려 씁니다.</p>`;
+  const list = after[word].map(([w, n]) => `${esc(label(w, kind))} ${n}번`).join(', ');
+  const head = word === START ? '배운 글에서 맨 처음에 온 말' : `배운 글에서 <strong>${esc(label(word, kind))}</strong> 다음에 온 말`;
+  return `<p class="why">${head}: ${list}<br>화살표는 이 말들이 있는 쪽을 가리키게 되었습니다.</p>`;
+}
+
 // How the last sentence was made, one word at a time. Shown only once the map is open.
 function drawTrace(kind) {
   const last = S.last[kind];
@@ -281,15 +293,7 @@ function drawTrace(kind) {
       </li>`;
     })
     .join('');
-  // Why the arrow points there: the words that followed this one in the learned text.
-  const after = kind === 'change' ? S.learned && followers(linesOf(S.learned.ids).map((l) => [...l.words, END])) : S[kind].after;
-  let why = '';
-  if (after && after[st.from]) {
-    const list = after[st.from].map(([w, n]) => `${esc(label(w, kind))} ${n}번`);
-    why = `<p class="why">배운 글에서 <strong>${esc(label(st.from, kind))}</strong> 다음에 온 말: ${list.join(', ')}<br>화살표는 이 말들이 있는 쪽을 가리키게 되었습니다.</p>`;
-  } else if (after) {
-    why = `<p class="why">이 낱말(<strong>${esc(label(st.from, kind))}</strong>)은 배운 글에 없었습니다. 그래서 가까이 있는 낱말 세 개의 화살표를 빌려 씁니다.</p>`;
-  }
+  const why = whyHtml(kind, st.from);
   return `
   <section class="card" id="trace">
     <h2>이어 쓴 과정</h2>
@@ -395,6 +399,7 @@ function drawOpenBox(kind) {
       if (walk.done) side += `<p class="say">${walk.cut ? '문장이 너무 길어져서 멈췄어요.' : '문장이 끝났어요.'}</p>`;
       else {
         side += `<p class="say"><strong>${esc(label(walk.now, kind))}</strong>의 화살표가 가리키는 곳은 (가로 ${to.x}, 세로 ${to.y})입니다. 그곳에서 가까운 낱말 다섯 개입니다.</p>`;
+        side += whyHtml(kind, walk.now);
         side += `<div class="spin">${wheelSvg(list, walk.angle || 0)}<ol class="cands">${rows}</ol></div>`;
         side += mine
           ? '<p class="say">다음에 올 낱말을 직접 골라 누르세요. 지도에서 눌러도 됩니다.</p>'
