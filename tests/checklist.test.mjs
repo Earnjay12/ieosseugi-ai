@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { END, START, NEAR, makeRandom, splitSentence, find, distance, candidates, write, sharedRuns } from '../docs/model.js';
 import { BOXES } from '../docs/data.js';
 import { build, learnMap, SETTINGS } from '../tools/make-data.mjs';
-import { STORY, STORY_WHO, STORY_WHAT, STORY_NEW, TALK, WORRIES, TALK_NEW, WARM, WRITER, OTHERS } from '../tools/texts.mjs';
+import { STORY, STORY_WHO, STORY_WHAT, STORY_NEW, TALK, WORRIES, TALK_NEW, WARM, WRITERS, OTHERS } from '../tools/texts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const keyFile = path.join(root, 'stage-keys.json');
@@ -159,17 +159,21 @@ test('열린 상자: 새 낱말을 놓은 자리에 따라 그 낱말이 후보�
 // ---------------------------------------------------------------- 글 바꿔 보기
 const lineWords = (texts) => texts.flatMap((t) => t.lines.map(splitSentence));
 test('글 바꿔 보기: 작가의 글만 배우면 이어 쓴 문장이 작가의 글과 같다', () => {
-  const map = learnMap(lineWords([WRITER]), SETTINGS.writer);
-  const own = new Set(WRITER.lines.map((l) => l.replace(/\.$/, '')));
-  assert.ok(share(many(map, [], 1), (r) => r.done && own.has(r.words.join(' '))) >= 0.95);
-  for (const line of WRITER.lines) {
-    const first = line.split(' ')[0];
-    assert.ok(share(many(map, [first], 2), (r) => r.words.join(' ') === line.replace(/\.$/, '')) >= 0.95, first);
+  // One writer's piece alone, and all the writers' pieces together.
+  for (const texts of [[WRITERS[0]], WRITERS]) {
+    const map = learnMap(lineWords(texts), SETTINGS.writer);
+    for (const line of texts.flatMap((t) => t.lines)) {
+      const first = line.split(' ')[0];
+      assert.ok(share(many(map, [first], 2), (r) => r.words.join(' ') === line.replace(/\.$/, '')) >= 0.95, first);
+    }
   }
+  const map = learnMap(lineWords([WRITERS[0]]), SETTINGS.writer);
+  const own = new Set(WRITERS[0].lines.map((l) => l.replace(/\.$/, '')));
+  assert.ok(share(many(map, [], 1), (r) => r.done && own.has(r.words.join(' '))) >= 0.95);
 });
 
 test('글 바꿔 보기: 모두 배우면 어느 한 편과도 통째로 같지 않은 문장이 나온다', () => {
-  const texts = [WRITER, ...OTHERS];
+  const texts = [...WRITERS, ...OTHERS];
   const map = learnMap(lineWords(texts), SETTINGS.writer);
   const known = new Set(texts.flatMap((t) => t.lines.map((l) => l.replace(/\.$/, ''))));
   const out = many(map, [], 4);
@@ -181,7 +185,7 @@ test('글 바꿔 보기: 모두 배우면 어느 한 편과도 통째로 같지 
 
 test('글 바꿔 보기: 다시 배우기가 금방 끝난다', () => {
   const began = Date.now();
-  learnMap(lineWords([WRITER, ...OTHERS]), SETTINGS.writer);
+  learnMap(lineWords([...WRITERS, ...OTHERS]), SETTINGS.writer);
   assert.ok(Date.now() - began < 1500);
 });
 
@@ -199,7 +203,7 @@ test('공통: 쓰지 않기로 한 낱말이 화면 파일과 배울 글에 없�
     const text = readFileSync(path.join(root, 'docs', name), 'utf8');
     for (const word of BANNED) assert.ok(!text.includes(word), `${name}: ${word}`);
   }
-  const shown = JSON.stringify([STORY, STORY_WHO, STORY_WHAT, STORY_NEW, TALK, WORRIES, TALK_NEW, WRITER, OTHERS]);
+  const shown = JSON.stringify([STORY, STORY_WHO, STORY_WHAT, STORY_NEW, TALK, WORRIES, TALK_NEW, WRITERS, OTHERS]);
   for (const word of BANNED) assert.ok(!shown.includes(word), word);
 });
 
@@ -223,9 +227,10 @@ test('공통: 고르는 말은 모두 배운 낱말로 되어 있고, 새 낱말
 test('공통: 이야기 글은 모두 같은 꼴이고, 작가의 글에는 같은 낱말이 두 번 나오지 않는다', () => {
   for (const s of STORY) assert.ok(shaped(s.replace(/\.$/, '').split(' ')), s);
   assert.ok(STORY.some((s) => s.includes('노트북을')) && !STORY.some((s) => /^(세종대왕은|이순신은|장영실은) 노트북을/.test(s)));
-  const words = WRITER.lines.flatMap((l) => l.replace(/\.$/, '').split(' '));
+  const words = WRITERS.flatMap((t) => t.lines.flatMap((l) => l.replace(/\.$/, '').split(' ')));
   assert.equal(new Set(words).size, words.length);
-  assert.equal(WRITER.lines.length, 4);
+  assert.equal(WRITERS.length, 3);
+  for (const t of WRITERS) assert.equal(t.lines.length, 4);
   assert.equal(OTHERS.length, 20);
   assert.equal(TALK.length, 20);
 });
@@ -260,6 +265,6 @@ test('상자: 단계 낱말로만 열리고, 앞 단계 상자에는 뒤 단계�
     assert.deepEqual(b[n].story.after['세종대왕은'], [['책을', 2], ['한글을', 1]]);
     assert.deepEqual(b[n].talk.after['때렸어.'], [['속상했겠다.', 1], ['많이', 1]]);
   }
-  assert.equal(b[4].texts.length, 21);
+  assert.equal(b[4].texts.length, 23);
   for (const n of [1, 2, 3]) assert.ok(!JSON.stringify(b[n]).includes('새벽 바다'));
 });

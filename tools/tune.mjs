@@ -2,7 +2,7 @@
 // The chosen values are then written into tools/make-data.mjs by hand.
 //   node tools/tune.mjs story|talk|writer [seeds] [decays...]
 import { END, START, makeLearner, toMap, candidates, allWritings, splitSentence, splitTalk, find, distance } from '../docs/model.js';
-import { STORY, TALK, WORRIES, WARM, WRITER, OTHERS } from './texts.mjs';
+import { STORY, TALK, WORRIES, WARM, WRITERS, OTHERS } from './texts.mjs';
 
 const [, , which = 'story', seedCount = '40', apartArg = '0.01', roomArg = '0.45', ...decayArgs] = process.argv;
 const APART = Number(apartArg);
@@ -101,7 +101,7 @@ function talk(seed, decay) {
 }
 
 function writer(seed, decay) {
-  const own = WRITER.lines.map(splitSentence);
+  const own = WRITERS.flatMap((t) => t.lines.map(splitSentence));
   const all = [...own, ...OTHERS.flatMap((t) => t.lines.map(splitSentence))];
   const check = (lines) => {
     const map = learn(lines, seed, decay, 1500);

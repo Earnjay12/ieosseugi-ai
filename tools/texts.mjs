@@ -100,13 +100,28 @@ export const WARM = [
 ];
 
 // ---------------------------------------------------------------- 작가의 글
-// The writer is made up. No word is used twice in the writer's piece.
-export const WRITER = {
-  id: 'w0',
-  title: '새벽 바다',
-  by: '하루별',
-  lines: ['새벽 바다는 조용히 숨을 쉬었다.', '갈매기가 은빛 물결을 깨웠다.', '나는 모래 위에 이름을 적었다.', '파도가 살며시 글씨를 가져갔다.'],
-};
+// The writers are made up. No word is used twice anywhere in the writers' pieces,
+// so an AI that learns only these can do nothing but repeat them.
+export const WRITERS = [
+  {
+    id: 'w0',
+    title: '새벽 바다',
+    by: '하루별',
+    lines: ['새벽 바다는 조용히 숨을 쉬었다.', '갈매기가 은빛 물결을 깨웠다.', '나는 모래 위에 이름을 적었다.', '파도가 살며시 글씨를 가져갔다.'],
+  },
+  {
+    id: 'w1',
+    title: '저녁 창가',
+    by: '솔바람',
+    lines: ['저녁 안개가 천천히 마을을 덮었다.', '아이는 창문을 활짝 열었다.', '바람이 종이 배를 밀었다.', '달빛이 나무 그림자를 흔들었다.'],
+  },
+  {
+    id: 'w2',
+    title: '바닷가 교실',
+    by: '물방울',
+    lines: ['선생님은 칠판 가득 그림을 그렸다.', '우리는 조개를 하나씩 주웠다.', '배는 반짝이는 길을 따라갔다.', '친구가 편지를 가만히 접었다.'],
+  },
+];
 
 export const OTHERS = [
   ['아침 숲', ['새벽 안개가 살며시 길을 덮었다.', '나는 조용히 창문을 열었다.']],

@@ -27,6 +27,9 @@ const GUESS = { true: '사실인 문장이 나올 것이다', false: '사실이 
 const MARK = { true: '사실이다', false: '사실이 아니다', unsure: '모르겠다' };
 const TAB = { story: '이야기 이어 쓰기', talk: '고민 말하기', change: '글 바꿔 보기' };
 const MODE = { look: '지도 보기', follow: '한 걸음 따라가기', mine: '내가 고르기', place: '새 낱말 놓기' };
+// What each stage's screen is called. Stages 1 and 2 are both the closed box.
+const TITLES = { 1: '생성형 인공지능(닫힌 상자)', 2: '생성형 인공지능(닫힌 상자)', 3: '생성형 인공지능(열린 상자)', 4: '생성형 인공지능으로 이어쓰기' };
+const WRITER_TAG = '출판사에서 책으로 발간한 작가의 글';
 const RANK_COLOR = ['#1f4fbf', '#e08a00', '#12805c', '#b3402a', '#7a4fc0'];
 const WRITE_LIMIT = 14;
 
@@ -68,7 +71,7 @@ const S = {
   walk: null,
   holding: null,
   print: null,
-  on: store.get('on', ['w0']),
+  on: store.get('on', null),
   learned: null,
   learning: false,
 };
@@ -370,9 +373,18 @@ function drawOpenBox(kind) {
     opts.picked = S.picked;
     const at = S.picked.map((w) => find(map, w)).filter(Boolean);
     const place = (e) => `<li><strong>${esc(label(e.w, kind))}</strong> 낱말의 자리 (가로 ${e.x}, 세로 ${e.y})</li>`;
+    const gap = at.length === 2 ? `가로로 ${Math.abs(at[0].x - at[1].x)}, 세로로 ${Math.abs(at[0].y - at[1].y)}만큼 떨어져 있습니다. 두 점을 곧게 이은 선의 길이가 거리입니다.` : '';
     side = `<p class="say">점을 누르면 그 낱말의 자리가 나옵니다. 두 점을 차례로 누르면 그 사이의 거리가 나옵니다.</p>
       ${at.length ? `<ul class="facts">${at.map(place).join('')}</ul>` : ''}
-      ${at.length === 2 ? `<p class="fact-big">두 낱말 사이의 거리 <strong>${distance(at[0].x, at[0].y, at[1].x, at[1].y).toFixed(1)}</strong></p>` : ''}`;
+      ${at.length === 2 ? `<p class="fact-big">두 낱말 사이의 거리 <strong>${distance(at[0].x, at[0].y, at[1].x, at[1].y).toFixed(1)}</strong></p><p class="say">${gap}</p>` : ''}
+      <div class="why about">
+        <strong>거리란?</strong>
+        <ul>
+          <li>두 낱말의 점을 곧게 이은 선의 길이입니다. 지도의 눈금으로 잽니다. 인쇄한 지도에서는 자로 잴 수 있습니다.</li>
+          <li>배운 글에서 같은 말 뒤에 자주 온 낱말끼리는 가까이 놓여 있습니다.</li>
+          <li>AI는 화살표가 가리키는 곳에서 거리가 가까운 낱말을 더 잘 뽑습니다. 거리가 멀면 거의 뽑히지 않습니다.</li>
+        </ul>
+      </div>`;
   }
 
   if (S.mode === 'follow' || S.mode === 'mine') {
@@ -478,15 +490,17 @@ function underline(words, runs, done) {
 }
 
 function drawChange() {
-  const writer = S.texts[0];
-  const others = S.texts.slice(1);
-  const set = (name, ids) => {
-    const same = ids.length === S.on.length && ids.every((id) => S.on.includes(id));
-    return `<button type="button" class="chip${same ? ' on' : ''}" data-preset="${name}" aria-pressed="${same}">${{ one: '출판된 작가의 글만', six: '출판된 작가의 글과 다른 글 5편', all: '모두' }[name]}</button>`;
-  };
+  const writers = S.texts.filter((t) => t.by);
+  const others = S.texts.filter((t) => !t.by);
+  // "Five others" are drawn afresh on every press, so it counts as chosen whenever exactly five are on.
+  const allWriters = writers.every((t) => S.on.includes(t.id));
+  const othersOn = others.filter((t) => S.on.includes(t.id)).length;
+  const chosen = { one: allWriters && othersOn === 0, six: allWriters && othersOn === 5, all: allWriters && othersOn === others.length };
+  const set = (name) =>
+    `<button type="button" class="chip${chosen[name] ? ' on' : ''}" data-preset="${name}" aria-pressed="${chosen[name]}">${{ one: `${WRITER_TAG}만`, six: '작가의 글과 다른 글 5편(아무거나)', all: '모두' }[name]}</button>`;
   const row = (t) => {
     const on = S.on.includes(t.id);
-    const tag = t.by ? `<span class="tag writer">출판된 작가의 글</span>` : '<span class="tag">다른 글</span>';
+    const tag = t.by ? `<span class="tag writer">${WRITER_TAG}</span>` : '<span class="tag">다른 글</span>';
     return `<li class="text${on ? ' on' : ''}${t.by ? ' writer' : ''}">
       <button type="button" class="switch${on ? ' on' : ''}" data-text="${t.id}" aria-pressed="${on}">${on ? '켬' : '끔'}</button>
       <div>${tag}<strong>${esc(t.title)}</strong>${t.by ? ` <span class="by">${esc(t.by)} 작가</span>` : ''}<br>${t.lines.map(esc).join(' ')}</div>
@@ -526,7 +540,7 @@ function drawChange() {
       const beside = !all
         ? ''
         : near.length
-          ? `<ul class="beside">${near.map((x) => `<li class="${textById(x.l.id).by ? 'writer' : ''}"><span class="from">${textById(x.l.id).by ? '<span class="tag writer">출판된 작가의 글</span>' : '<span class="tag">다른 글</span>'}${esc(textById(x.l.id).title)}</span>${underline(x.l.words, x.runs, true)}</li>`).join('')}</ul>`
+          ? `<ul class="beside">${near.map((x) => `<li class="${textById(x.l.id).by ? 'writer' : ''}"><span class="from">${textById(x.l.id).by ? `<span class="tag writer">${WRITER_TAG}</span>` : '<span class="tag">다른 글</span>'}${esc(textById(x.l.id).title)}</span>${underline(x.l.words, x.runs, true)}</li>`).join('')}</ul>`
           : '<p class="say">나란히 놓을 글이 없어요.</p>';
       writePart += `
       <section class="card" id="writing">
@@ -543,10 +557,11 @@ function drawChange() {
   return `
   <section class="card open" id="texts">
     <h2>AI가 배울 글</h2>
-    <p class="say">맨 앞의 글은 하루별 작가가 써서 책으로 낸 글이고, 나머지는 다른 사람들이 쓴 글입니다. 켠 글만 배웁니다. 글을 고른 다음 “${S.learned ? '다시 배우기' : '배우기'}”를 누르세요.</p>
+    <p class="say">붉은 이름표가 붙은 ${writers.length}편은 작가가 쓰고 출판사에서 책으로 발간한 글이고, 나머지는 다른 사람들이 쓴 글입니다. 켠 글만 배웁니다. 글을 고른 다음 “${S.learned ? '다시 배우기' : '배우기'}”를 누르세요.</p>
     <div class="pick"><span class="pick-label">한꺼번에 고르기</span><div class="chips">
-      ${set('one', [writer.id])}${set('six', [writer.id, ...others.slice(0, 5).map((t) => t.id)])}${set('all', S.texts.map((t) => t.id))}
+      ${set('one')}${set('six')}${set('all')}
     </div></div>
+    <p class="hint">“다른 글 5편(아무거나)”은 누를 때마다 다른 글 가운데 다섯 편을 새로 뽑습니다.</p>
     <ul class="texts">${S.texts.map(row).join('')}</ul>
     <div class="go">
       <button type="button" class="main" id="learn-btn" ${S.on.length && !S.learning ? '' : 'disabled'}>${S.learned ? '다시 배우기' : '배우기'}</button>
@@ -785,8 +800,15 @@ function onClick(e) {
   }
   if (b.id === 'print-go') return window.print();
   if (d.preset) {
-    const ids = S.texts.map((t) => t.id);
-    S.on = d.preset === 'one' ? ids.slice(0, 1) : d.preset === 'six' ? ids.slice(0, 6) : ids;
+    const writers = S.texts.filter((t) => t.by).map((t) => t.id);
+    const others = S.texts.filter((t) => !t.by).map((t) => t.id);
+    // Five others, drawn by chance each time (a plain shuffle; nothing is learned here).
+    for (let i = others.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [others[i], others[j]] = [others[j], others[i]];
+    }
+    const five = others.slice(0, 5);
+    S.on = d.preset === 'one' ? writers : d.preset === 'six' ? S.texts.map((t) => t.id).filter((id) => writers.includes(id) || five.includes(id)) : S.texts.map((t) => t.id);
     store.set('on', S.on);
     return keepPlace(draw);
   }
@@ -896,7 +918,7 @@ async function start() {
   }
   if (S.stage >= 4) {
     S.tab = 'change';
-    S.on = S.on.filter((id) => textById(id));
+    S.on = Array.isArray(S.on) ? S.on.filter((id) => textById(id)) : S.texts.filter((t) => t.by).map((t) => t.id);
     const ids = store.get('learned', null);
     if (Array.isArray(ids) && ids.length && ids.every((id) => textById(id))) {
       const learner = makeLearner(
@@ -908,6 +930,8 @@ async function start() {
     }
   }
   document.body.dataset.stage = String(S.stage);
+  document.title = TITLES[S.stage];
+  $('#title').textContent = TITLES[S.stage];
   const app = $('#app');
   app.addEventListener('click', onClick);
   app.addEventListener('pointerdown', onDown);

@@ -158,6 +158,9 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px 16px 48px; display: grid
 .text.writer.on { border-color: var(--warm); background: #fdf6f4; }
 .beside li.writer { border-color: var(--warm); border-width: 2px; }
 
+.why.about ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; display: grid; gap: 4px; }
+.tag.writer { white-space: normal; }
+
 .foot { text-align: center; }
 .link { background: none; border: 0; color: var(--soft); text-decoration: underline; font-size: 14px; }
 

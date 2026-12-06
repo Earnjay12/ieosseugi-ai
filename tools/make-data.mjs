@@ -8,7 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeLearner, toMap, splitSentence, splitTalk, followers } from '../docs/model.js';
-import { STORY, STORY_WHO, STORY_WHAT, STORY_NEW, TALK, WORRIES, TALK_NEW, WRITER, OTHERS } from './texts.mjs';
+import { STORY, STORY_WHO, STORY_WHAT, STORY_NEW, TALK, WORRIES, TALK_NEW, WRITERS, OTHERS } from './texts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -20,7 +20,7 @@ const SITE = 'https://earnjay12.github.io/ieosseugi-ai/';
 export const SETTINGS = {
   story: { seed: 58, decay: 0.0005, steps: 2500 },
   talk: { seed: 28, decay: 0.00005, steps: 2500 },
-  writer: { seed: 3, decay: 0.0001, steps: 2500 },
+  writer: { seed: 3, decay: 0.00001, steps: 2500 },
 };
 
 export function learnMap(lines, { seed, decay, steps }) {
@@ -65,7 +65,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       stage: 4,
       story: openStory,
       talk: openTalk,
-      texts: [WRITER, ...OTHERS],
+      texts: [...WRITERS, ...OTHERS],
       learn: SETTINGS.writer,
     },
   };
@@ -81,18 +81,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   writeFileSync(path.join(root, 'docs', 'data.js'), `// Made by tools/make-data.mjs. Do not edit by hand.\nexport const BOXES = ${JSON.stringify(boxes, null, 1)};\n`);
 
+  // Stage 1 (the closed box without talk) still opens with its word but is not handed out.
   const stages = [
-    ['1단계', '닫힌 상자. 이야기 이어 쓰기만', '5차시'],
-    ['2단계', '닫힌 상자에 고민 말하기가 더해짐', '6차시 시작'],
-    ['3단계', '열린 상자. 말 지도가 보임', '6차시'],
-    ['4단계', '글 바꿔 보기', '7차시'],
+    [2, '생성형 인공지능(닫힌 상자)', '이야기 이어 쓰기와 고민 말하기'],
+    [3, '생성형 인공지능(열린 상자)', '말 지도가 보임'],
+    [4, '생성형 인공지능으로 이어쓰기', '글 바꿔 보기'],
   ];
   const note = [
     '이어 쓰는 AI: 교사용 주소',
     '',
     '학생에게는 그때 쓸 단계의 주소만 나눠 줍니다. 이 파일은 저장소에 올라가지 않습니다.',
     '',
-    ...stages.flatMap(([name, what, when], i) => [`${name} (${when}) ${what}`, `${SITE}?k=${keys[i + 1]}`, '']),
+    ...stages.flatMap(([n, name, what]) => [`${n}단계: ${name} - ${what}`, `${SITE}?k=${keys[n]}`, '']),
     '내 컴퓨터에서 열어 볼 때는 주소 앞부분을 http://localhost:8518/ 로 바꿉니다.',
     '',
   ].join('\n');
