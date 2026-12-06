@@ -242,6 +242,68 @@ function drawWriting(kind) {
       <button type="button" class="ghost dark" id="again-btn">한 번 더</button>
       <span class="hint">같은 앞말로 다시 이어 씁니다. 결과가 달라질 수 있어요.</span>
     </div>
+  </section>${drawTrace(kind)}`;
+}
+
+// How the last sentence was made, one word at a time. Shown only once the map is open.
+function drawTrace(kind) {
+  const last = S.last[kind];
+  if (!last || S.stage < 3 || last.shown < last.words.length || !last.steps.length) return '';
+  const map = liveMap(kind);
+  const i = Math.min(last.step || 0, last.steps.length - 1);
+  const st = last.steps[i];
+  const turns = last.steps
+    .map((s, n) => `<button type="button" class="chip step${n === i ? ' on' : ''}" data-step="${n}" aria-pressed="${n === i}"><b>${n + 1}</b>${esc(label(s.from, kind))} → ${esc(label(s.picked, kind))}</button>`)
+    .join('');
+  const from = find(map, st.from);
+  const picture = mapSvg({
+    kind,
+    map,
+    id: 'trace-map',
+    arrow: { from: from && from.x !== undefined ? from : null, to: st.at },
+    links: st.list.map((c, n) => ({ x: c.x, y: c.y, colour: RANK_COLOR[n] })),
+    rings: new Map(st.list.map((c, n) => [c.w, RANK_COLOR[n]])),
+  });
+  // Whole cells that add up to exactly 100: round down, then hand the leftovers to the largest remainders.
+  const whole = st.list.map((c) => Math.floor(c.share * 100));
+  st.list
+    .map((c, n) => [c.share * 100 - whole[n], n])
+    .sort((p, q) => q[0] - p[0])
+    .slice(0, 100 - whole.reduce((t, v) => t + v, 0))
+    .forEach(([, n]) => whole[n]++);
+  const bars = st.list
+    .map((c, n) => {
+      const cells = whole[n];
+      return `<li class="${c.w === st.picked ? 'picked' : ''}">
+        <span class="bar-name"><i style="background:${RANK_COLOR[n]}"></i>${esc(label(c.w, kind))}${c.w === st.picked ? '<em>뽑힘</em>' : ''}</span>
+        <span class="bar-track"><span style="width:${Math.max(c.share * 100, 0.6)}%;background:${RANK_COLOR[n]}"></span></span>
+        <small>거리 ${c.d.toFixed(1)} · 100칸 가운데 ${cells >= 1 ? `${cells}칸` : '1칸보다 작음'}</small>
+      </li>`;
+    })
+    .join('');
+  let why = '';
+  if (kind === 'change' && S.learned) {
+    const after = new Map();
+    for (const l of linesOf(S.learned.ids)) {
+      const ws = [...l.words, END];
+      for (let j = 0; j + 1 < ws.length; j++) if (ws[j] === st.from) after.set(ws[j + 1], (after.get(ws[j + 1]) || 0) + 1);
+    }
+    const list = [...after].sort((a, b) => b[1] - a[1]).map(([w, n]) => `${esc(label(w, kind))} ${n}번`);
+    why = `<p class="why">배운 글에서 <strong>${esc(label(st.from, kind))}</strong> 다음에 온 말: ${list.join(', ')}<br>화살표는 이 말들이 있는 쪽을 가리키게 되었습니다.</p>`;
+  }
+  return `
+  <section class="card" id="trace">
+    <h2>이어 쓴 과정</h2>
+    <p class="say">AI가 낱말을 하나씩 어떻게 골랐는지 보여 줍니다. 차례를 누르면 그때의 화살표와 가까운 낱말 다섯 개가 나옵니다.</p>
+    <div class="chips steps">${turns}</div>
+    <div class="mapwrap">
+      <div class="mapbox">${picture}</div>
+      <div class="mapside">
+        <p class="say"><strong>${esc(label(st.from, kind))}</strong>의 화살표가 가리키는 곳은 (가로 ${st.at.x}, 세로 ${st.at.y})입니다. 그곳에서 가까운 낱말 다섯 개 가운데 하나가 뽑힙니다. 가까울수록 돌림판의 칸이 큽니다.</p>
+        <ol class="bars">${bars}</ol>
+        ${why}
+      </div>
+    </div>
   </section>`;
 }
 
@@ -416,13 +478,14 @@ function drawChange() {
   const others = S.texts.slice(1);
   const set = (name, ids) => {
     const same = ids.length === S.on.length && ids.every((id) => S.on.includes(id));
-    return `<button type="button" class="chip${same ? ' on' : ''}" data-preset="${name}" aria-pressed="${same}">${{ one: '작가의 글만', six: '작가의 글과 다른 글 5편', all: '모두' }[name]}</button>`;
+    return `<button type="button" class="chip${same ? ' on' : ''}" data-preset="${name}" aria-pressed="${same}">${{ one: '출판된 작가의 글만', six: '출판된 작가의 글과 다른 글 5편', all: '모두' }[name]}</button>`;
   };
   const row = (t) => {
     const on = S.on.includes(t.id);
-    return `<li class="text${on ? ' on' : ''}">
+    const tag = t.by ? `<span class="tag writer">출판된 작가의 글</span>` : '<span class="tag">다른 글</span>';
+    return `<li class="text${on ? ' on' : ''}${t.by ? ' writer' : ''}">
       <button type="button" class="switch${on ? ' on' : ''}" data-text="${t.id}" aria-pressed="${on}">${on ? '켬' : '끔'}</button>
-      <div><strong>${esc(t.title)}</strong>${t.by ? ` <span class="by">${esc(t.by)} 작가의 글</span>` : ''}<br>${t.lines.map(esc).join(' ')}</div>
+      <div>${tag}<strong>${esc(t.title)}</strong>${t.by ? ` <span class="by">${esc(t.by)} 작가</span>` : ''}<br>${t.lines.map(esc).join(' ')}</div>
     </li>`;
   };
   const fresh = S.learned && (S.learned.ids.length !== S.on.length || !S.on.every((id) => S.learned.ids.includes(id)));
@@ -459,7 +522,7 @@ function drawChange() {
       const beside = !all
         ? ''
         : near.length
-          ? `<ul class="beside">${near.map((x) => `<li><span class="from">${esc(textById(x.l.id).title)}</span>${underline(x.l.words, x.runs, true)}</li>`).join('')}</ul>`
+          ? `<ul class="beside">${near.map((x) => `<li class="${textById(x.l.id).by ? 'writer' : ''}"><span class="from">${textById(x.l.id).by ? '<span class="tag writer">출판된 작가의 글</span>' : '<span class="tag">다른 글</span>'}${esc(textById(x.l.id).title)}</span>${underline(x.l.words, x.runs, true)}</li>`).join('')}</ul>`
           : '<p class="say">나란히 놓을 글이 없어요.</p>';
       writePart += `
       <section class="card" id="writing">
@@ -469,14 +532,14 @@ function drawChange() {
           <div><h3>배운 글</h3>${beside}</div>
         </div>
         <div class="go"><button type="button" class="ghost dark" id="again-btn">한 번 더</button><span class="hint">밑줄은 배운 글에서도 나란히 이어져 있던 낱말입니다.</span></div>
-      </section>`;
+      </section>${drawTrace('change')}`;
     }
   }
 
   return `
   <section class="card open" id="texts">
     <h2>AI가 배울 글</h2>
-    <p class="say">켠 글만 배웁니다. 글을 고른 다음 “${S.learned ? '다시 배우기' : '배우기'}”를 누르세요.</p>
+    <p class="say">맨 앞의 글은 하루별 작가가 써서 책으로 낸 글이고, 나머지는 다른 사람들이 쓴 글입니다. 켠 글만 배웁니다. 글을 고른 다음 “${S.learned ? '다시 배우기' : '배우기'}”를 누르세요.</p>
     <div class="pick"><span class="pick-label">한꺼번에 고르기</span><div class="chips">
       ${set('one', [writer.id])}${set('six', [writer.id, ...others.slice(0, 5).map((t) => t.id)])}${set('all', S.texts.map((t) => t.id))}
     </div></div>
@@ -532,7 +595,7 @@ function reveal(kind, then) {
 function doWrite(kind, given, guess) {
   const map = liveMap(kind);
   const res = write(map, given, Math.random, WRITE_LIMIT);
-  S.last[kind] = { given, guess, words: res.words, done: res.done, shown: given.length };
+  S.last[kind] = { given, guess, words: res.words, done: res.done, shown: given.length, steps: res.steps, step: 0 };
   if (kind !== 'change') {
     S.history.push({ no: S.history.filter((h) => h.kind === kind).length + 1, kind, given, guess, words: res.words, done: res.done, mark: null });
     store.set('history', S.history);
@@ -641,7 +704,7 @@ function onClick(e) {
   const b = e.target.closest('button');
   const dot = e.target.closest('.dot');
   const kind = kindNow();
-  if (!b && dot && S.stage >= 3 && kind !== 'change' && !e.target.closest('#sheet')) return onDot(dot.dataset.word, kind);
+  if (!b && dot && S.stage >= 3 && kind !== 'change' && e.target.closest('#map')) return onDot(dot.dataset.word, kind);
   if (!b && S.mode === 'place' && S.holding && e.target.closest('#map')) return dropAt(e.clientX, e.clientY, S.holding);
   if (!b) return undefined;
   const d = b.dataset;
@@ -652,6 +715,10 @@ function onClick(e) {
     S.holding = null;
     S.grouped = false;
     return draw();
+  }
+  if (d.step !== undefined) {
+    S.last[kind].step = Number(d.step);
+    return keepPlace(draw);
   }
   if (d.set) {
     S.form[d.set] = d.v === '' ? null : d.v;

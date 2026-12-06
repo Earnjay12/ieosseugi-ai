@@ -259,7 +259,7 @@ export function write(map, given, rnd = Math.random, limit = 14) {
     const list = candidates(map, now);
     if (!list.length) break;
     const picked = pickOne(list, rnd);
-    steps.push({ from: now, list, picked: picked.w });
+    steps.push({ from: now, at: arrowOf(map, now), list, picked: picked.w });
     if (picked.w === END) {
       done = true;
       break;

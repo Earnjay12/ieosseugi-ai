@@ -139,6 +139,25 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px 16px 48px; display: grid
 .beside u { text-decoration-color: var(--warm); text-decoration-thickness: 3px; text-underline-offset: 4px; }
 .beside .from { display: block; font-size: 13.5px; font-weight: 500; color: var(--soft); }
 
+.steps { margin: 6px 0 4px; }
+.chip.step { border-radius: 12px; font-size: 15px; padding: 5px 12px; min-height: 40px; }
+.chip.step b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #eef1f6; color: var(--ink); font-size: 13px; }
+.bars { display: grid; gap: 8px; margin: 8px 0; }
+.bars li { display: grid; gap: 2px; padding: 6px 8px; border-radius: 10px; border: 1.5px solid transparent; }
+.bars li.picked { border-color: var(--ink); background: #f6f7fa; }
+.bar-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.bar-name i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; flex: none; }
+.bar-name em { font-style: normal; font-size: 12.5px; background: var(--ink); color: #fff; border-radius: 6px; padding: 0 6px; margin-left: 4px; }
+.bar-track { display: block; height: 16px; background: #eef0f4; border-radius: 5px; overflow: hidden; }
+.bar-track span { display: block; height: 100%; border-radius: 5px; }
+.bars small { color: var(--soft); }
+.why { margin-top: 10px; background: #fff8e6; border: 1px solid #f0d48a; border-radius: 12px; padding: 10px 12px; font-size: 15.5px; }
+.tag { display: inline-block; font-size: 12.5px; font-weight: 700; border-radius: 6px; padding: 1px 7px; margin-right: 6px; background: #eef1f6; color: var(--soft); vertical-align: 1px; }
+.tag.writer { background: var(--warm); color: #fff; }
+.text.writer { grid-column: 1 / -1; border-width: 2px; border-color: #e3b9ae; font-size: 16.5px; }
+.text.writer.on { border-color: var(--warm); background: #fdf6f4; }
+.beside li.writer { border-color: var(--warm); border-width: 2px; }
+
 .foot { text-align: center; }
 .link { background: none; border: 0; color: var(--soft); text-decoration: underline; font-size: 14px; }
 
