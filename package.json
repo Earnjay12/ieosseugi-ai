@@ -1,0 +1,9 @@
+{
+  "name": "ieosseugi-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "node tools/make-data.mjs",
+    "test": "node --test tests/"
+  }
+}
