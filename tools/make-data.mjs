@@ -8,7 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeLearner, toMap, splitSentence, splitTalk, followers } from '../docs/model.js';
-import { STORY, STORY_WHO, STORY_WHAT, STORY_NEW, TALK, WORRIES, TALK_NEW, WRITERS, OTHERS } from './texts.mjs';
+import { STORY, STORY_WHO, STORY_WHAT, TALK, WORRIES, WRITERS, OTHERS } from './texts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -55,8 +55,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 
   const storyPart = { map: story, who: STORY_WHO, what: STORY_WHAT };
   const talkPart = { map: talk, worries: WORRIES };
-  const openStory = { ...storyPart, fresh: STORY_NEW, after: after.story };
-  const openTalk = { ...talkPart, fresh: TALK_NEW, after: after.talk };
+  const openStory = { ...storyPart, after: after.story };
+  const openTalk = { ...talkPart, after: after.talk };
   const contents = {
     1: { stage: 1, story: storyPart },
     2: { stage: 2, story: storyPart, talk: talkPart },

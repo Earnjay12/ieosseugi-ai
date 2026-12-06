@@ -96,9 +96,6 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px 16px 48px; display: grid
 .map .dot.on .pt { fill: var(--warm); r: 7px; }
 .map .dot.on .name { font-weight: 800; fill: var(--warm); }
 .map .ring { fill: none; stroke-width: 3; }
-.map .by-hand .pt { fill: #fff; stroke: var(--ink); stroke-width: 2.5; }
-.map .by-hand .name { font-weight: 800; }
-.placing .map .by-hand { cursor: grab; touch-action: none; }
 .map .arrow { stroke: var(--ink); stroke-width: 2.4; }
 .map .head { fill: var(--ink); }
 .map .cross { stroke: var(--ink); stroke-width: 2.6; fill: none; stroke-linecap: round; }
@@ -117,14 +114,9 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px 16px 48px; display: grid
 .wheel-pin { fill: var(--ink); }
 #wheel-turn { transform-origin: 100px 100px; }
 .cands li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-.cands small, .tray-list small { color: var(--soft); white-space: nowrap; }
+.cands small { color: var(--soft); white-space: nowrap; }
 .cand { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .cand i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; flex: none; }
-.chip.cand { min-height: 40px; padding: 5px 12px; }
-.tray-list { display: grid; gap: 8px; margin: 8px 0 12px; }
-.tray-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.chip.tray { border-style: dashed; border-color: var(--ink); font-weight: 700; cursor: grab; touch-action: none; }
-.ghost-word { position: fixed; z-index: 50; transform: translate(-50%, -140%); background: var(--ink); color: #fff; border-radius: 999px; padding: 6px 14px; font-weight: 700; pointer-events: none; white-space: nowrap; }
 
 .texts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; margin: 10px 0 4px; }
 .text { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 15px; color: #8a94a3; }

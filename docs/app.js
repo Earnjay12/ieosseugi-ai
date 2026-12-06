@@ -21,12 +21,12 @@ const store = {
     }
   },
 };
-const STORE_KEYS = ['history', 'placed', 'on', 'learned'];
+const STORE_KEYS = ['history', 'on', 'learned'];
 
 const GUESS = { true: '사실인 문장이 나올 것이다', false: '사실이 아닌 문장이 나올 것이다', none: '이어 쓰지 못할 것이다' };
 const MARK = { true: '사실이다', false: '사실이 아니다', unsure: '모르겠다' };
 const TAB = { story: '이야기 이어 쓰기', talk: '고민 말하기', change: '글 바꿔 보기' };
-const MODE = { look: '지도 보기', follow: '한 걸음 따라가기', mine: '내가 고르기', place: '새 낱말 놓기' };
+const MODE = { look: '지도 보기', follow: '한 걸음 따라가기' };
 // What each stage's screen is called. Stages 1 and 2 are both the closed box.
 const TITLES = { 1: '생성형 인공지능(닫힌 상자)', 2: '생성형 인공지능(닫힌 상자)', 3: '생성형 인공지능(열린 상자)', 4: '생성형 인공지능으로 이어쓰기' };
 const WRITER_TAG = '출판사에서 책으로 발간한 작가의 글';
@@ -65,24 +65,19 @@ const S = {
   last: { story: null, talk: null, change: null },
   history: store.get('history', []),
   grouped: false,
-  placed: store.get('placed', { story: {}, talk: {} }),
   mode: 'look',
   picked: [],
   walk: null,
-  holding: null,
   print: null,
   on: store.get('on', null),
   learned: null,
   learning: false,
 };
 
-// The map the AI writes with right now: what it learned plus words put on by hand.
+// The map the AI writes with right now.
 function liveMap(kind) {
   if (kind === 'change') return S.learned ? S.learned.map : null;
-  const part = S[kind];
-  if (S.stage < 3) return part.map;
-  const extra = Object.entries(S.placed[kind] || {}).map(([w, at]) => ({ w, x: at.x, y: at.y, byHand: true }));
-  return { words: [...part.map.words, ...extra], spread: part.map.spread };
+  return S[kind].map;
 }
 const kindNow = () => S.tab;
 
@@ -130,7 +125,7 @@ function frameSvg() {
   return out;
 }
 
-// opts: { kind, map, rings: Map(word -> colour), picked: [words], arrow: {from, to}, links: [{x,y,colour}], drag: bool, plain: bool }
+// opts: { kind, map, rings: Map(word -> colour), picked: [words], arrow: {from, to}, links: [{x,y,colour}], plain: bool }
 function mapSvg(opts) {
   const { kind, map } = opts;
   const points = map.words.filter((e) => e.x !== undefined);
@@ -147,8 +142,7 @@ function mapSvg(opts) {
       const ring = opts.rings && opts.rings.get(p.w);
       const on = opts.picked && opts.picked.includes(p.w);
       const n = names[i];
-      const drag = opts.drag && p.byHand ? ` data-drag="${esc(p.w)}"` : '';
-      return `<g class="dot${p.byHand ? ' by-hand' : ''}${on ? ' on' : ''}" data-word="${esc(p.w)}"${drag}>
+      return `<g class="dot${on ? ' on' : ''}" data-word="${esc(p.w)}">
         ${ring ? `<circle cx="${px(p.x)}" cy="${py(p.y)}" r="11" class="ring" stroke="${ring}"/>` : ''}
         <circle cx="${px(p.x)}" cy="${py(p.y)}" r="${opts.plain ? 3.5 : 5}" class="pt"/>
         <circle cx="${px(p.x)}" cy="${py(p.y)}" r="16" class="hit"/>
@@ -252,9 +246,7 @@ function drawWriting(kind) {
 // Empty until the box carries that record (stage 3 on).
 function whyHtml(kind, word) {
   const after = kind === 'change' ? S.learned && followers(linesOf(S.learned.ids).map((l) => [...l.words, END])) : S[kind].after;
-  if (!after) return '';
-  if (!after[word])
-    return `<p class="why">이 낱말(<strong>${esc(label(word, kind))}</strong>)은 배운 글에 없었습니다. 그래서 가까이 있는 낱말 세 개의 화살표를 빌려 씁니다.</p>`;
+  if (!after || !after[word]) return '';
   const list = after[word].map(([w, n]) => `${esc(label(w, kind))} ${n}번`).join(', ');
   const head = word === START ? '배운 글에서 맨 처음에 온 말' : `배운 글에서 <strong>${esc(label(word, kind))}</strong> 다음에 온 말`;
   return `<p class="why">${head}: ${list}<br>화살표는 이 말들이 있는 쪽을 가리키게 되었습니다.</p>`;
@@ -362,11 +354,10 @@ function walkList() {
 
 function drawOpenBox(kind) {
   const map = liveMap(kind);
-  const part = S[kind];
   const walk = S.walk && S.walk.kind === kind ? S.walk : null;
   const list = walk ? walkList() : [];
-  const walking = (S.mode === 'follow' || S.mode === 'mine') && walk;
-  const opts = { kind, map, drag: S.mode === 'place' };
+  const walking = S.mode === 'follow' && walk;
+  const opts = { kind, map };
   let side = '';
 
   if (S.mode === 'look') {
@@ -387,8 +378,7 @@ function drawOpenBox(kind) {
       </div>`;
   }
 
-  if (S.mode === 'follow' || S.mode === 'mine') {
-    const mine = S.mode === 'mine';
+  if (S.mode === 'follow') {
     if (walking) {
       const from = find(map, walk.now);
       const to = walk.done ? null : arrowOf(map, walk.now);
@@ -401,10 +391,7 @@ function drawOpenBox(kind) {
       const rows = list
         .map((c, i) => {
           const name = `<i style="background:${RANK_COLOR[i]}"></i>${esc(label(c.w, kind))}`;
-          const far = `<small>거리 ${c.d.toFixed(1)}</small>`;
-          return mine && !walk.spin
-            ? `<li><button type="button" class="chip cand" data-choose="${esc(c.w)}">${name}</button>${far}</li>`
-            : `<li><span class="cand">${name}</span>${far}</li>`;
+          return `<li><span class="cand">${name}</span><small>거리 ${c.d.toFixed(1)}</small></li>`;
         })
         .join('');
       side = `<p class="made">지금까지 만든 문장<strong>${made}</strong></p>`;
@@ -413,29 +400,13 @@ function drawOpenBox(kind) {
         side += `<p class="say"><strong>${esc(label(walk.now, kind))}</strong>의 화살표가 가리키는 곳은 (가로 ${to.x}, 세로 ${to.y})입니다. 그곳에서 가까운 낱말 다섯 개입니다.</p>`;
         side += whyHtml(kind, walk.now);
         side += `<div class="spin">${wheelSvg(list, walk.angle || 0)}<ol class="cands">${rows}</ol></div>`;
-        side += mine
-          ? '<p class="say">다음에 올 낱말을 직접 골라 누르세요. 지도에서 눌러도 됩니다.</p>'
-          : `<div class="go"><button type="button" class="main" id="spin-btn" ${walk.spin ? 'disabled' : ''}>뽑기</button><span class="hint">가까울수록 돌림판의 칸이 큽니다.</span></div>`;
+        side += `<div class="go"><button type="button" class="main" id="spin-btn" ${walk.spin ? 'disabled' : ''}>뽑기</button><span class="hint">가까울수록 돌림판의 칸이 큽니다.</span></div>`;
       }
       side += '<div class="go"><button type="button" class="ghost dark" id="walk-reset">처음부터 다시</button></div>';
     } else {
-      side = `<p class="say">${mine ? '낱말을 하나 누르면 화살표가 나옵니다. 다음에 올 낱말은 내가 고릅니다.' : '낱말을 하나 누르면 그 낱말에서 화살표가 뻗어 나갑니다. 화살표가 가리키는 곳에서 가까운 낱말이 돌림판에 올라갑니다.'}</p>
+      side = `<p class="say">낱말을 하나 누르면 그 낱말에서 화살표가 뻗어 나갑니다. 화살표가 가리키는 곳에서 가까운 낱말이 돌림판에 올라갑니다.</p>
         <div class="go"><button type="button" class="ghost dark" id="walk-start">문장의 맨 처음부터 하기</button></div>`;
     }
-  }
-
-  if (S.mode === 'place') {
-    const done = S.placed[kind] || {};
-    const tray = part.fresh
-      .map((w) =>
-        done[w]
-          ? `<li><span class="cand">${esc(w)}</span><small>(가로 ${done[w].x}, 세로 ${done[w].y})</small> <button type="button" class="tiny" data-unplace="${esc(w)}">빼기</button></li>`
-          : `<li><button type="button" class="chip tray${S.holding === w ? ' on' : ''}" data-drag="${esc(w)}">${esc(w)}</button></li>`,
-      )
-      .join('');
-    side = `<p class="say">AI가 배운 적 없는 낱말입니다. 낱말을 끌어서 지도 위 원하는 곳에 놓으세요. 낱말을 누른 다음 지도를 눌러도 됩니다. 놓은 낱말은 다시 끌어 옮길 수 있어요.</p>
-      <ul class="tray-list">${tray}</ul>
-      <p class="say">놓은 다음 아래에서 이어 쓰기를 하거나, “한 걸음 따라가기”를 해 보세요.</p>`;
   }
 
   return `
@@ -445,7 +416,7 @@ function drawOpenBox(kind) {
     <div class="pick"><span class="pick-label">할 일</span><div class="chips">${Object.entries(MODE)
       .map(([k, v]) => `<button type="button" class="chip${S.mode === k ? ' on' : ''}" data-mode="${k}" aria-pressed="${S.mode === k}">${v}</button>`)
       .join('')}</div></div>
-    <div class="mapwrap${S.mode === 'place' ? ' placing' : ''}">
+    <div class="mapwrap">
       <div class="mapbox">${mapSvg(opts)}</div>
       <div class="mapside">${side}</div>
     </div>
@@ -724,14 +695,12 @@ function onClick(e) {
   const dot = e.target.closest('.dot');
   const kind = kindNow();
   if (!b && dot && S.stage >= 3 && kind !== 'change' && e.target.closest('#map')) return onDot(dot.dataset.word, kind);
-  if (!b && S.mode === 'place' && S.holding && e.target.closest('#map')) return dropAt(e.clientX, e.clientY, S.holding);
   if (!b) return undefined;
   const d = b.dataset;
   if (d.tab) {
     S.tab = d.tab;
     S.walk = null;
     S.picked = [];
-    S.holding = null;
     S.grouped = false;
     return draw();
   }
@@ -767,7 +736,6 @@ function onClick(e) {
     S.mode = d.mode;
     S.picked = [];
     S.walk = null;
-    S.holding = null;
     return keepPlace(draw);
   }
   if (b.id === 'walk-start') {
@@ -779,16 +747,6 @@ function onClick(e) {
     return keepPlace(draw);
   }
   if (b.id === 'spin-btn') return spin();
-  if (d.choose) {
-    stepWalk(d.choose);
-    return keepPlace(draw);
-  }
-  if (d.unplace) {
-    delete S.placed[kind][d.unplace];
-    store.set('placed', S.placed);
-    S.walk = null;
-    return keepPlace(draw);
-  }
   if (b.id === 'print-open') {
     S.print = kind;
     draw();
@@ -833,68 +791,14 @@ function onDot(word, kind) {
     S.picked = S.picked.includes(word) ? S.picked.filter((w) => w !== word) : S.picked.length >= 2 ? [word] : [...S.picked, word];
     return keepPlace(draw);
   }
-  if (S.mode === 'follow' || S.mode === 'mine') {
+  if (S.mode === 'follow') {
     const w = S.walk;
-    if (w && !w.done) {
-      if (S.mode === 'mine' && !w.spin && walkList().some((c) => c.w === word)) {
-        stepWalk(word);
-        return keepPlace(draw);
-      }
-      return undefined;
-    }
+    if (w && !w.done) return undefined;
     if (word === END) return undefined;
     startWalk(kind, word);
     return keepPlace(draw);
   }
   return undefined;
-}
-
-// ---------------------------------------------------------------- putting new words on the map
-let drag = null;
-function dropAt(clientX, clientY, word) {
-  const svg = $('#map');
-  const kind = kindNow();
-  if (!svg) return;
-  const r = svg.getBoundingClientRect();
-  const k = PLOT.box / r.width;
-  const x = Math.round((((clientX - r.left) * k - PLOT.left) / PLOT.size) * MAP_SIZE);
-  const y = Math.round(MAP_SIZE - (((clientY - r.top) * k - PLOT.top) / PLOT.size) * MAP_SIZE);
-  if (x < 0 || x > MAP_SIZE || y < 0 || y > MAP_SIZE) return;
-  S.placed[kind][word] = { x, y };
-  store.set('placed', S.placed);
-  S.holding = null;
-  S.walk = null;
-  keepPlace(draw);
-}
-function onDown(e) {
-  const t = e.target.closest('[data-drag]');
-  if (!t || S.mode !== 'place') return;
-  e.preventDefault();
-  const ghost = document.createElement('div');
-  ghost.className = 'ghost-word';
-  ghost.textContent = t.dataset.drag;
-  document.body.append(ghost);
-  drag = { word: t.dataset.drag, ghost, x0: e.clientX, y0: e.clientY, moved: false };
-  onMove(e);
-}
-function onMove(e) {
-  if (!drag) return;
-  if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) drag.moved = true;
-  drag.ghost.style.left = `${e.clientX}px`;
-  drag.ghost.style.top = `${e.clientY}px`;
-  drag.ghost.style.opacity = drag.moved ? '1' : '0';
-}
-function onUp(e) {
-  if (!drag) return;
-  const { word, ghost, moved } = drag;
-  drag = null;
-  ghost.remove();
-  if (moved) dropAt(e.clientX, e.clientY, word);
-  else {
-    // A tap, not a drag: hold the word so the next tap on the map puts it there.
-    S.holding = S.holding === word ? null : word;
-    keepPlace(draw);
-  }
 }
 
 // ---------------------------------------------------------------- start
@@ -911,10 +815,10 @@ async function start() {
   S.texts = box.texts || [];
   S.learn = box.learn || null;
   S.history = S.history.filter((h) => (h.kind === 'story' || (h.kind === 'talk' && S.talk)) && Array.isArray(h.words));
-  if (S.stage < 3) S.placed = { story: {}, talk: {} };
-  for (const kind of ['story', 'talk']) {
-    const ok = (S[kind] && S[kind].fresh) || [];
-    S.placed[kind] = Object.fromEntries(Object.entries(S.placed[kind] || {}).filter(([w]) => ok.includes(w)));
+  try {
+    localStorage.removeItem('ieo.placed'); // left over from when words could be put on the map by hand
+  } catch {
+    /* storage may be blocked */
   }
   if (S.stage >= 4) {
     S.tab = 'change';
@@ -934,13 +838,6 @@ async function start() {
   $('#title').textContent = TITLES[S.stage];
   const app = $('#app');
   app.addEventListener('click', onClick);
-  app.addEventListener('pointerdown', onDown);
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', () => {
-    if (drag) drag.ghost.remove();
-    drag = null;
-  });
   draw();
 }
 

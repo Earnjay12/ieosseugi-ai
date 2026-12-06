@@ -257,9 +257,9 @@ test('상자: 단계 낱말로만 열리고, 앞 단계 상자에는 뒤 단계�
     assert.equal(b[n].stage, n);
     assert.deepEqual(b[n].story.map, story);
   }
-  assert.ok(!b[1].talk && !b[1].texts && !b[1].story.fresh);
-  assert.ok(b[2].talk && !b[2].texts && !b[2].story.fresh);
-  assert.ok(b[3].story.fresh && !b[3].texts);
+  assert.ok(!b[1].talk && !b[1].texts);
+  assert.ok(b[2].talk && !b[2].texts);
+  assert.ok(!b[3].texts);
   assert.ok(!b[1].story.after && !b[2].story.after && !b[2].talk.after);
   for (const n of [3, 4]) {
     assert.deepEqual(b[n].story.after['세종대왕은'], [['책을', 2], ['한글을', 1]]);
